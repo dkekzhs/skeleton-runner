@@ -1,123 +1,74 @@
-using GooglePlayGames;
 using UnityEngine;
+#if UNITY_ANDROID && !UNITY_EDITOR
+using GooglePlayGames;
 using GooglePlayGames.BasicApi;
+#elif UNITY_IOS && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#endif
 
 public class LeaderBoardManager : MonoBehaviour
 {
     public static LeaderBoardManager instance;
-    private int currentBestScore = 0;
+#if UNITY_ANDROID && !UNITY_EDITOR
+    private const string RankingId = "CgkIsuzTx4kfEAIQAQ";
+#endif
 
+    void Awake() => instance = this;
 
-    void Awake()
+#if UNITY_IOS && !UNITY_EDITOR
+    [DllImport("__Internal")] private static extern void SkeletonLogin(int show);
+    [UnityEngine.Scripting.Preserve]
+    public void GameCenterResult(string key)
     {
-        if (instance == null)
-        {
-            instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
-        else
-        {
-            Destroy(gameObject); // 이미 존재하면 중복 생성을 방지
-        }
+        if (NotificationManager.Instance)
+            NotificationManager.Instance.ShowLocalizedNotification(key);
     }
-    public void Start()
+    [DllImport("__Internal")] private static extern void SkeletonScore(int score);
+#endif
+
+    void Start()
     {
-
+#if UNITY_ANDROID && !UNITY_EDITOR
+        PlayGamesPlatform.Instance.Authenticate(status => { });
+#elif UNITY_IOS && !UNITY_EDITOR
+        SkeletonLogin(0);
+#endif
     }
-
-    internal void ProcessAuthentication(SignInStatus status)
-    {
-        if (status == SignInStatus.Success)
-        {
-            string userName = PlayGamesPlatform.Instance.GetUserDisplayName();
-            string userId = PlayGamesPlatform.Instance.GetUserId();
-
-            NotificationManager.Instance.ShowLocalizedNotification("WELCOME");
-
-        }
-        else
-        {
-            NotificationManager.Instance.ShowLocalizedNotification("LOGIN_FAIL");
-        }
-    }
-
-
-
-
-
 
     public void ShowSpecificLeaderboard()
     {
-        PlayGamesPlatform.Instance.Authenticate(ProcessAuthentication);
-        PlayGamesPlatform.Instance.ShowLeaderboardUI(GPGSIds.leaderboard_ranking);
-    }
-
-    void LoadUserBestScore()
-    {
-        PlayGamesPlatform.Instance.LoadScores(
-            GPGSIds.leaderboard_ranking, // 리더보드 ID
-            LeaderboardStart.PlayerCentered, // 현재 플레이어를 중심으로 시작
-            1, // 1명의 점수만 가져옴 (자신의 점수)
-            LeaderboardCollection.Public,
-            LeaderboardTimeSpan.AllTime,
-            (LeaderboardScoreData data) =>
+#if UNITY_ANDROID && !UNITY_EDITOR
+        var games = PlayGamesPlatform.Instance;
+        if (games.IsAuthenticated())
+            games.ShowLeaderboardUI(RankingId);
+        else
+            games.ManuallyAuthenticate(status =>
             {
-                if (data.Valid)
-                {
-                    // 현재 사용자의 최고 점수 설정
-                    currentBestScore = (int)data.PlayerScore.value;
-                    Debug.Log("현재 최고 점수: " + currentBestScore);
-                }
+                if (!this) return;
+                if (status == SignInStatus.Success)
+                    games.ShowLeaderboardUI(RankingId);
                 else
-                {
-                    Debug.Log("점수를 불러오는 데 실패했습니다.");
-                }
+                    NotificationManager.Instance.ShowLocalizedNotification("LOGIN_FAIL");
             });
+#elif UNITY_IOS && !UNITY_EDITOR
+        SkeletonLogin(1);
+#endif
     }
 
     public void SubmitScore(int finalScore)
     {
-        PlayGamesPlatform.Instance.Authenticate((status) =>
-        {
-            ProcessAuthenticationSumbitScore(status, finalScore);
-        });
-
-
-
-
-    }
-
-    internal void ProcessAuthenticationSumbitScore(SignInStatus status, int finalScore)
-    {
-        if (status == SignInStatus.Success)
-        {
-            LoadUserBestScore();
-
-            // 현재 최고 점수보다 클 때만 제출
-            if (finalScore > currentBestScore)
+        if (finalScore <= 0) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+        var games = PlayGamesPlatform.Instance;
+        if (games.IsAuthenticated())
+            games.ReportScore(finalScore, RankingId, success =>
             {
-                PlayGamesPlatform.Instance.ReportScore(finalScore, GPGSIds.leaderboard_ranking, (bool success) =>
-                {
-                    if (success)
-                    {
-                        NotificationManager.Instance.ShowLocalizedNotification("ADD_SUCCESS_SCORE");
-                        currentBestScore = finalScore; // 최고 점수 갱신
-                    }
-                    else
-                    {
-                        NotificationManager.Instance.ShowLocalizedNotification("ADD_FAIL_SCORE");
-                    }
-                });
-            }
-            else
-            {
-                //기존 등록 안함
-            }
-        }
-        else
-        {
-            NotificationManager.Instance.ShowLocalizedNotification("LOAD_FAIL_GOOGLE_LEADERBOARD");
-        }
+                if (this && NotificationManager.Instance)
+                    NotificationManager.Instance.ShowLocalizedNotification(
+                        success ? "ADD_SUCCESS_SCORE" : "ADD_FAIL_SCORE");
+            });
+#elif UNITY_IOS && !UNITY_EDITOR
+        SkeletonScore(finalScore);
+#endif
     }
-
 }

@@ -1,4 +1,3 @@
-using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,9 +5,7 @@ using UnityEngine.UI;
 public class ButtonController : MonoBehaviour
 {
     public GameObject exitPannel;
-    private Boolean exit_flag = false;
     public TextMeshProUGUI title;
-    //public static ButtonController instance;
     public Button rankingButton;
 
 
@@ -17,7 +14,7 @@ public class ButtonController : MonoBehaviour
     {
         rankingButton.onClick.AddListener(LeaderBoardManager.instance.ShowSpecificLeaderboard);
         exitPannel.SetActive(false);
-        title.text = "Á¾·áÇÏ½Ã°Ú½À´Ï±î?";
+        title.text = "ì¢…ë£Œí•˜ì‹œê² ìŠµë‹ˆê¹Œ?";
     }
     public void GameExit()
     {

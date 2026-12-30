@@ -4,7 +4,7 @@ using UnityEngine.U2D.Animation;
 using UnityEngine.UI; // UI 요소를 사용하기 위해 필요
 using System.Collections;
 using System;
-using UnityEngine.SocialPlatforms.Impl;
+using System.Linq;
 public class GameManager : MonoBehaviour
 {
     public static GameManager instance; // 싱글톤 패턴을 사용하여 어디서든 접근 가능하게 함
@@ -13,7 +13,6 @@ public class GameManager : MonoBehaviour
     private float score; // 현재 스코어
     public GameObject player; // 캐릭터의 최상위 오브젝트를 참조
     private Boolean playerDead;
-    private float plus;
 
     void Awake()
     {
@@ -30,32 +29,33 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
+        Time.timeScale = 1f;
         score = 0;
-        plus = 0f;
         UpdateScoreText(); // 처음 실행 시 스코어 텍스트 업데이트
-        
+
     }
 
     void Update()
     {
-        if(!playerDead)
-        score += (Time.deltaTime + plus);
-
-        if (score % 10 == 0) plus += 0.4f;
-
-        UpdateScoreText();
+        if (playerDead || Time.deltaTime == 0f) return;
+        int previous = (int)score;
+        score += Time.deltaTime * (1f + 0.4f * (previous / 10));
+        if ((int)score != previous) UpdateScoreText();
 
     }
 
     void UpdateScoreText()
     {
         // 정수형으로 변환하여 텍스트에 표시
-        scoreText.text = "Score : " + (int)score + " M";
+        scoreText.text = "Score : " + (int)score  + " M";
     }
 
     public void EndGame()
     {
 
+        if (playerDead) return;
+        playerDead = true;
+        speed = 0f;
         StartCoroutine(HandleGameOver());
     }
 
@@ -100,10 +100,6 @@ public class GameManager : MonoBehaviour
         return this.speed;
     }
 
-    public void setPlayerDead(Boolean isDead)
-    {
-        this.playerDead = isDead;
-    }
     public Boolean getPlayerDead()
     {
         return this.playerDead;
@@ -115,66 +111,54 @@ public class GameManager : MonoBehaviour
         return (int)this.score;
     }
 
+    private readonly System.Collections.Generic.List<Mesh> pieces = new System.Collections.Generic.List<Mesh>();
+
     private void DeadPlayer()
     {
-        // 캐릭터 오브젝트 내의 모든 RigidBody 컴포넌트를 가져옴
-        Transform[] allChildren = player.GetComponentsInChildren<Transform>();
-        // 캐릭터 오브젝트 내의 모든 RigidBody2D 컴포넌트를 가져옴
-        Rigidbody2D[] rigidbodies = player.GetComponentsInChildren<Rigidbody2D>();
-        HingeJoint2D[] hingeJoints = player.GetComponentsInChildren<HingeJoint2D>();
-        // 현재 오브젝트의 모든 자식 뼈를 찾음
-
-        // 모든 게임 오브젝트를 가져옵니다.
-        GameObject[] allObjects = GameObject.FindObjectsOfType<GameObject>();
-
-        foreach (Transform bone in allChildren)
+        // Snapshot the last rendered pose before the animator or skin resets.
+        foreach (var source in player.GetComponentsInChildren<SpriteRenderer>())
         {
-            if (bone.name.Contains("bone"))
-            {
-                Destroy(bone.Find(bone.name));
-            }
-            else
-            {
-                // SpriteSkin 컴포넌트가 있는 경우 삭제
-                SpriteSkin spriteSkin = bone.GetComponent<SpriteSkin>();
-                if (spriteSkin != null)
-                {
-                    Destroy(spriteSkin);
-                }
-            }
+            if (!source.enabled || !source.sprite) continue;
+            var skin = source.GetComponent<SpriteSkin>();
+            var sprite = source.sprite;
+            var vertices = skin && skin.HasCurrentDeformedVertices()
+                ? skin.GetDeformedVertexPositionData().ToArray()
+                : Array.ConvertAll(sprite.vertices, v => (Vector3)v);
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i] = source.transform.TransformPoint(vertices[i]);
 
-            // Collider2D 추가 (BoxCollider2D를 예로 사용)
-            if (bone.gameObject.GetComponent<Collider2D>() == null)
-            {
-                bone.gameObject.AddComponent<BoxCollider2D>();
-            }
+            var bounds = new Bounds(vertices[0], Vector3.zero);
+            foreach (var vertex in vertices) bounds.Encapsulate(vertex);
+            for (int i = 0; i < vertices.Length; i++) vertices[i] -= bounds.center;
 
-            // Rigidbody2D 추가
-            if (bone.gameObject.GetComponent<Rigidbody2D>() == null)
+            var part = new GameObject(source.name) { layer = source.gameObject.layer };
+            part.transform.position = bounds.center;
+            var mesh = new Mesh
             {
-                Rigidbody2D rb = bone.gameObject.AddComponent<Rigidbody2D>();
-                rb.gravityScale = 1; // 중력 설정
-                rb.isKinematic = false; // 물리적 상호작용을 가능하게 함
-            }
+                vertices = vertices,
+                uv = sprite.uv,
+                triangles = Array.ConvertAll(sprite.triangles, index => (int)index)
+            };
+            pieces.Add(mesh);
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var visual = part.AddComponent<MeshRenderer>();
+            visual.sharedMaterial = source.sharedMaterial;
+            visual.sortingLayerID = source.sortingLayerID;
+            visual.sortingOrder = source.sortingOrder;
+            var properties = new MaterialPropertyBlock();
+            properties.SetTexture("_MainTex", sprite.texture);
+            visual.SetPropertyBlock(properties);
+            part.AddComponent<BoxCollider2D>().size = (Vector2)bounds.size * 0.7f;
+            var body = part.AddComponent<Rigidbody2D>();
+            body.AddForce(new Vector2(UnityEngine.Random.Range(-2f, 2f),
+                UnityEngine.Random.Range(1f, 3f)), ForceMode2D.Impulse);
+            body.angularVelocity = UnityEngine.Random.Range(-220f, 220f);
         }
+        player.SetActive(false);
+    }
 
-        // 모든 HingeJoint2D를 해체
-        foreach (HingeJoint2D hinge in hingeJoints)
-        {
-            hinge.enabled = false; // 조인트 비활성화
-        }
-
-        // 캐릭터의 Animator 컴포넌트를 가져옴
-        Animator animator = player.GetComponent<Animator>();
-
-        if (animator != null)
-        {
-            // 현재 애니메이션 상태를 유지하도록 애니메이터를 비활성화
-            animator.enabled = false;
-        }
-
-
-
-
+    private void OnDestroy()
+    {
+        foreach (var mesh in pieces) Destroy(mesh);
     }
 }

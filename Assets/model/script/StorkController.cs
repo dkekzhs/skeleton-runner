@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public class PenguinController : MonoBehaviour
+public class StorkController : MonoBehaviour
 {
     public GameObject head;
     public Animator legAnimator; // 다리 애니메이터 추가

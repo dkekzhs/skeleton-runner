@@ -185,3 +185,5 @@ Assets/Scripts/GPGSIds.cs.meta
 *.p12
 *.mobileprovision
 mono_crash.*.json
+
+*.slnx
