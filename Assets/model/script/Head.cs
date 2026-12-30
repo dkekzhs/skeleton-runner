@@ -22,6 +22,12 @@ public class Head : MonoBehaviour
         {
             GameManager.instance.setPlayerDead(true);
             GameManager.instance.EndGame();
+
+            Collider2D headCollider = GetComponent<Collider2D>();
+            if (headCollider != null)
+            {
+                headCollider.enabled = false;
+            }
         }
     }
 }

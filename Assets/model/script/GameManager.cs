@@ -13,6 +13,7 @@ public class GameManager : MonoBehaviour
     private float score; // 현재 스코어
     public GameObject player; // 캐릭터의 최상위 오브젝트를 참조
     private Boolean playerDead;
+    private float plus;
 
     void Awake()
     {
@@ -30,14 +31,18 @@ public class GameManager : MonoBehaviour
     void Start()
     {
         score = 0;
+        plus = 0f;
         UpdateScoreText(); // 처음 실행 시 스코어 텍스트 업데이트
-
+        
     }
 
     void Update()
     {
         if(!playerDead)
-        score += Time.deltaTime;
+        score += (Time.deltaTime + plus);
+
+        if (score % 10 == 0) plus += 0.4f;
+
         UpdateScoreText();
 
     }
@@ -45,7 +50,7 @@ public class GameManager : MonoBehaviour
     void UpdateScoreText()
     {
         // 정수형으로 변환하여 텍스트에 표시
-        scoreText.text = "Score : " + (int)score  + " M";
+        scoreText.text = "Score : " + (int)score + " M";
     }
 
     public void EndGame()

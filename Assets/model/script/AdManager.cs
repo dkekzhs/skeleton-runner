@@ -21,7 +21,7 @@ public class AdManager : MonoBehaviour
         });
 
 #if UNITY_ANDROID
-        _adUnitId = "ca-app-pub-3940256099942544/1033173712";
+        _adUnitId = "ca-app-pub-2900982499007975/3986401600";
 #elif UNITY_IPHONE
         _adUnitId = "ca-app-pub-2900982499007975/2477846990";
 #else
@@ -117,10 +117,10 @@ public class AdManager : MonoBehaviour
     // Play 버튼 클릭 시 호출되는 메서드
     public void OnPlayButtonClicked(int nextSense)
     {
-        int result = Random.Range(0, 10);
+        int result = Random.Range(0, 100);
         this.nextSense = nextSense;
 
-        if (result < 3)
+        if (result <= 1)
         {
             ShowInterstitialAd();
         }

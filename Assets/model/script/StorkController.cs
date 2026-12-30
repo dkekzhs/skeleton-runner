@@ -7,10 +7,10 @@ public class PenguinController : MonoBehaviour
 {
     public GameObject head;
     public Animator legAnimator; // 다리 애니메이터 추가
-    private float walkSpeed = 2f;
-    private float tiltForce = 30000f;
+    private float walkSpeed = 5f;
+    private float tiltForce = 15000f;
     private Rigidbody2D headRb;
-    private float gravityScale = 3f;
+    private float gravityScale = 2.5f;
     private float maxTiltAngle = 360f;
 
     private float currentTiltForce = 0f;
@@ -118,7 +118,7 @@ public class PenguinController : MonoBehaviour
 
         if (score % 10 == 0 && score != 0)
         {
-            walkSpeed += 2f;
+            walkSpeed += 3f;
             tiltForce += 10000f;
         }
         GameManager.instance.setSpeed(walkSpeed);

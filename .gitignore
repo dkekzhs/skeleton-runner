@@ -178,3 +178,10 @@ Assets/Resources/GameIDs_iOS.txt.meta
 Assets/Scripts/GPGSIds.cs
 Assets/Scripts/GPGSIds.cs.meta
 
+
+# Local signing material and crash dumps
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+mono_crash.*.json
